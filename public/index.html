@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cross-Check — verify ChatGPT answers with Claude, Gemini, Vibe & Grok</title>
+<meta name="description" content="Paste a ChatGPT answer and get it fact-checked by four other AI models at once.">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f1ea;--card:#fffdf8;--ink:#1d1b16;--mute:#7a7467;--line:#e4dfd2;--ok:#2f7d4f;--warn:#b7791f;--bad:#b83a3a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,sans-serif}
+main{max-width:980px;margin:0 auto;padding:48px 20px 80px}
+h1{font:600 40px/1.1 Fraunces,serif;letter-spacing:-.02em;margin:0 0 8px}
+.sub{color:var(--mute);margin:0 0 28px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:0 1px 0 #fff inset,0 8px 24px -16px #0003}
+label{font-weight:600;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
+textarea{width:100%;margin:6px 0 16px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;resize:vertical;min-height:70px}
+textarea:focus{outline:2px solid var(--ink);outline-offset:1px}
+button{background:var(--ink);color:#fff;border:0;border-radius:10px;padding:12px 22px;font:600 15px Inter;cursor:pointer;transition:transform .15s}
+button:hover{transform:translateY(-1px)}button:disabled{opacity:.5;cursor:wait}
+#results{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:28px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;animation:in .35s both}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.card h3{margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;font-size:17px}
+.tag{font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;color:#fff}
+.agree{background:var(--ok)}.partial{background:var(--warn)}.disagree{background:var(--bad)}.err{background:var(--mute)}
+.card ul{padding-left:18px;margin:8px 0}.meta{color:var(--mute);font-size:12px}
+.fix{background:#f1ece0;border-radius:8px;padding:8px 10px;margin-top:8px;font-size:13px}
+#summary{margin-top:28px;font:600 20px Fraunces,serif}
+</style></head><body><main>
+<h1>Cross-Check</h1><p class="sub">Paste a ChatGPT answer. Claude, Gemini, Vibe and Grok fact-check it in parallel.</p>
+<form class="panel" id="f">
+<label for="q">Your question</label><textarea id="q" required></textarea>
+<label for="a">ChatGPT's answer</label><textarea id="a" rows="6" required></textarea>
+<button id="go">Verify with 4 models</button></form>
+<div id="summary"></div><div id="results"></div></main>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+$('f').onsubmit=async e=>{e.preventDefault();$('go').disabled=true;$('go').textContent='Checking…';$('results').innerHTML='';$('summary').textContent='';
+try{const r=await(await fetch('/api/verify',{method:'POST',body:JSON.stringify({question:$('q').value,answer:$('a').value})})).json();
+const ok=r.filter(x=>!x.error);const ag=ok.filter(x=>x.verdict==='agree').length;
+$('summary').textContent=`${ag} of ${r.length} models agree`+(r.length-ok.length?` · ${r.length-ok.length} failed`:'');
+$('results').innerHTML=r.map((x,i)=>`<div class="card" style="animation-delay:${i*70}ms"><h3>${x.name}<span class="tag ${x.error?'err':x.verdict}">${x.error?'error':x.verdict}</span></h3>
+${x.error?`<p>${esc(x.error)}</p>`:`<p>${esc(x.summary)}</p>${x.issues?.length?`<ul>${x.issues.map(i=>`<li>${esc(i)}</li>`).join('')}</ul>`:''}${x.corrected?`<div class="fix"><b>Suggested:</b> ${esc(x.corrected)}</div>`:''}<p class="meta">Confidence ${x.confidence}%${x.demo?' · demo':' · '+(x.ms/1000).toFixed(1)+'s'}</p>`}</div>`).join('')}
+catch(err){$('summary').textContent='Request failed: '+err.message}
+$('go').disabled=false;$('go').textContent='Verify with 4 models'};
+</script></body></html>
