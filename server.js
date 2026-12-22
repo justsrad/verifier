@@ -9,15 +9,16 @@ const post = async (url, headers, body) => {
 };
 const oai = (url, key, model) => async (q, a) => (await post(url, { authorization: 'Bearer ' + key },
   { model, messages: [{ role: 'system', content: SYS }, { role: 'user', content: user(q, a) }] })).choices[0].message.content;
+let K = {};
 const PROVIDERS = {
   Claude: { key: 'ANTHROPIC_API_KEY', run: async (q, a) => (await post('https://api.anthropic.com/v1/messages',
-    { 'x-api-key': E.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
+    { 'x-api-key': K.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
     { model: E.CLAUDE_MODEL || 'claude-sonnet-4-5', max_tokens: 1000, system: SYS, messages: [{ role: 'user', content: user(q, a) }] })).content[0].text },
   Gemini: { key: 'GEMINI_API_KEY', run: async (q, a) => (await post(`https://generativelanguage.googleapis.com/v1beta/models/${E.GEMINI_MODEL || 'gemini-2.5-flash'}:generateContent`,
-    { 'x-goog-api-key': E.GEMINI_API_KEY },
+    { 'x-goog-api-key': K.GEMINI_API_KEY },
     { systemInstruction: { parts: [{ text: SYS }] }, contents: [{ parts: [{ text: user(q, a) }] }] })).candidates[0].content.parts[0].text },
-  Vibe: { key: 'MISTRAL_API_KEY', run: (q, a) => oai('https://api.mistral.ai/v1/chat/completions', E.MISTRAL_API_KEY, E.MISTRAL_MODEL || 'mistral-large-latest')(q, a) },
-  Grok: { key: 'XAI_API_KEY', run: (q, a) => oai('https://api.x.ai/v1/chat/completions', E.XAI_API_KEY, E.GROK_MODEL || 'grok-4')(q, a) },
+  Vibe: { key: 'MISTRAL_API_KEY', run: (q, a) => oai('https://api.mistral.ai/v1/chat/completions', K.MISTRAL_API_KEY, E.MISTRAL_MODEL || 'mistral-large-latest')(q, a) },
+  Grok: { key: 'XAI_API_KEY', run: (q, a) => oai('https://api.x.ai/v1/chat/completions', K.XAI_API_KEY, E.GROK_MODEL || 'grok-4')(q, a) },
 };
 const parse = t => { try { return JSON.parse(t.match(/\{[\s\S]*\}/)[0]); } catch { return { verdict: 'partial', confidence: 0, summary: t.slice(0, 300), issues: [], corrected: '' }; } };
 const mock = n => ({ verdict: 'agree', confidence: 80, summary: `Demo mode: set the API key for ${n} to get real verification.`, issues: [], corrected: '' });
@@ -25,10 +26,11 @@ const mock = n => ({ verdict: 'agree', confidence: 80, summary: `Demo mode: set 
 http.createServer(async (req, res) => {
   if (req.method === 'POST' && req.url === '/api/verify') {
     let b = ''; for await (const c of req) b += c;
-    const { question, answer } = JSON.parse(b);
+    const { question, answer, keys = {} } = JSON.parse(b);
+    K = keys;
     const out = await Promise.all(Object.entries(PROVIDERS).map(async ([name, p]) => {
       const t0 = Date.now();
-      if (!E[p.key]) return { name, demo: true, ...mock(name), ms: 0 };
+      if (!keys[p.key]) return { name, demo: true, ...mock(name), ms: 0 };
       try { return { name, ...parse(await p.run(question, answer)), ms: Date.now() - t0 }; }
       catch (e) { return { name, error: e.message, ms: Date.now() - t0 }; }
     }));

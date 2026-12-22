@@ -12,6 +12,7 @@ h1{font:600 40px/1.1 Fraunces,serif;letter-spacing:-.02em;margin:0 0 8px}
 label{font-weight:600;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
 textarea{width:100%;margin:6px 0 16px;padding:12px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;resize:vertical;min-height:70px}
 textarea:focus{outline:2px solid var(--ink);outline-offset:1px}
+input{width:100%;margin:6px 0 12px;padding:10px;border:1px solid var(--line);border-radius:10px;font:inherit}
 button{background:var(--ink);color:#fff;border:0;border-radius:10px;padding:12px 22px;font:600 15px Inter;cursor:pointer;transition:transform .15s}
 button:hover{transform:translateY(-1px)}button:disabled{opacity:.5;cursor:wait}
 #results{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:28px}
@@ -29,11 +30,16 @@ button:hover{transform:translateY(-1px)}button:disabled{opacity:.5;cursor:wait}
 <label for="q">Your question</label><textarea id="q" required></textarea>
 <label for="a">ChatGPT's answer</label><textarea id="a" rows="6" required></textarea>
 <button id="go">Verify with 4 models</button></form>
+<details class="panel" id="kd" style="margin-top:14px"><summary><b>API keys</b> <span class="meta">(stored only in this browser)</span></summary>
+<div style="margin-top:12px"><label>Anthropic (Claude)</label><input id="k1" type="password" autocomplete="off">
+<label>Gemini</label><input id="k2" type="password" autocomplete="off"><label>Mistral (Vibe)</label><input id="k3" type="password" autocomplete="off"><label>xAI (Grok)</label><input id="k4" type="password" autocomplete="off"></div></details>
 <div id="summary"></div><div id="results"></div></main>
 <script>
+const KN={k1:'ANTHROPIC_API_KEY',k2:'GEMINI_API_KEY',k3:'MISTRAL_API_KEY',k4:'XAI_API_KEY'};
+for(const id in KN){const el=document.getElementById(id);el.value=localStorage[KN[id]]||'';el.oninput=()=>localStorage[KN[id]]=el.value.trim();}
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 $('f').onsubmit=async e=>{e.preventDefault();$('go').disabled=true;$('go').textContent='Checking…';$('results').innerHTML='';$('summary').textContent='';
-try{const r=await(await fetch('/api/verify',{method:'POST',body:JSON.stringify({question:$('q').value,answer:$('a').value})})).json();
+try{const r=await(await fetch('/api/verify',{method:'POST',body:JSON.stringify({question:$('q').value,answer:$('a').value,keys:Object.fromEntries(Object.values(KN).map(n=>[n,localStorage[n]||'']))})})).json();
 const ok=r.filter(x=>!x.error);const ag=ok.filter(x=>x.verdict==='agree').length;
 $('summary').textContent=`${ag} of ${r.length} models agree`+(r.length-ok.length?` · ${r.length-ok.length} failed`:'');
 $('results').innerHTML=r.map((x,i)=>`<div class="card" style="animation-delay:${i*70}ms"><h3>${x.name}<span class="tag ${x.error?'err':x.verdict}">${x.error?'error':x.verdict}</span></h3>
