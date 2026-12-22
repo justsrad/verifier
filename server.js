@@ -7,8 +7,8 @@ const post = async (url, headers, body) => {
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
   const j = await r.json(); if (!r.ok) throw new Error(j.error?.message || JSON.stringify(j).slice(0, 200)); return j;
 };
-const oai = (url, key, model) => async (q, a) => (await post(url, { authorization: 'Bearer ' + key },
-  { model, messages: [{ role: 'system', content: SYS }, { role: 'user', content: user(q, a) }] })).choices[0].message.content;
+const oai = (url, key, model) => async (q, a, msgs) => (await post(url, { authorization: 'Bearer ' + key },
+  { model, messages: msgs || [{ role: 'system', content: SYS }, { role: 'user', content: user(q, a) }] })).choices[0].message.content;
 let K = {};
 const PROVIDERS = {
   Claude: { key: 'ANTHROPIC_API_KEY', run: async (q, a) => (await post('https://api.anthropic.com/v1/messages',
@@ -24,6 +24,16 @@ const parse = t => { try { return JSON.parse(t.match(/\{[\s\S]*\}/)[0]); } catch
 const mock = n => ({ verdict: 'agree', confidence: 80, summary: `Demo mode: set the API key for ${n} to get real verification.`, issues: [], corrected: '' });
 
 http.createServer(async (req, res) => {
+  if (req.method === 'POST' && req.url === '/api/ask') {
+    let b = ''; for await (const c of req) b += c;
+    const { question, keys = {} } = JSON.parse(b);
+    res.setHeader('content-type', 'application/json');
+    if (!keys.OPENAI_API_KEY) return res.end(JSON.stringify({ error: 'Add your OpenAI API key first.' }));
+    try {
+      const answer = await oai('https://api.openai.com/v1/chat/completions', keys.OPENAI_API_KEY, E.OPENAI_MODEL || 'gpt-4o')(null, null, [{ role: 'user', content: question }]);
+      return res.end(JSON.stringify({ answer }));
+    } catch (e) { return res.end(JSON.stringify({ error: e.message })); }
+  }
   if (req.method === 'POST' && req.url === '/api/verify') {
     let b = ''; for await (const c of req) b += c;
     const { question, answer, keys = {} } = JSON.parse(b);

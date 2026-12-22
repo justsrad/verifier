@@ -28,22 +28,28 @@ button:hover{transform:translateY(-1px)}button:disabled{opacity:.5;cursor:wait}
 <h1>Cross-Check</h1><p class="sub">Paste a ChatGPT answer. Claude, Gemini, Vibe and Grok fact-check it in parallel.</p>
 <form class="panel" id="f">
 <label for="q">Your question</label><textarea id="q" required></textarea>
-<label for="a">ChatGPT's answer</label><textarea id="a" rows="6" required></textarea>
-<button id="go">Verify with 4 models</button></form>
+<label for="a">ChatGPT's answer (editable)</label><textarea id="a" rows="6" placeholder="ChatGPT's reply appears here"></textarea>
+<button id="go">Ask ChatGPT &amp; verify</button> <button type="button" id="re" style="background:#fff;color:var(--ink);border:1px solid var(--line)">Re-verify answer</button></form>
 <details class="panel" id="kd" style="margin-top:14px"><summary><b>API keys</b> <span class="meta">(stored only in this browser)</span></summary>
-<div style="margin-top:12px"><label>Anthropic (Claude)</label><input id="k1" type="password" autocomplete="off">
+<div style="margin-top:12px"><label>OpenAI (ChatGPT)</label><input id="k0" type="password" autocomplete="off"><label>Anthropic (Claude)</label><input id="k1" type="password" autocomplete="off">
 <label>Gemini</label><input id="k2" type="password" autocomplete="off"><label>Mistral (Vibe)</label><input id="k3" type="password" autocomplete="off"><label>xAI (Grok)</label><input id="k4" type="password" autocomplete="off"></div></details>
 <div id="summary"></div><div id="results"></div></main>
 <script>
-const KN={k1:'ANTHROPIC_API_KEY',k2:'GEMINI_API_KEY',k3:'MISTRAL_API_KEY',k4:'XAI_API_KEY'};
+const KN={k0:'OPENAI_API_KEY',k1:'ANTHROPIC_API_KEY',k2:'GEMINI_API_KEY',k3:'MISTRAL_API_KEY',k4:'XAI_API_KEY'};
 for(const id in KN){const el=document.getElementById(id);el.value=localStorage[KN[id]]||'';el.oninput=()=>localStorage[KN[id]]=el.value.trim();}
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
-$('f').onsubmit=async e=>{e.preventDefault();$('go').disabled=true;$('go').textContent='Checking…';$('results').innerHTML='';$('summary').textContent='';
-try{const r=await(await fetch('/api/verify',{method:'POST',body:JSON.stringify({question:$('q').value,answer:$('a').value,keys:Object.fromEntries(Object.values(KN).map(n=>[n,localStorage[n]||'']))})})).json();
+const keys=()=>Object.fromEntries(Object.values(KN).map(n=>[n,localStorage[n]||'']));
+const busy=(b,t)=>{$('go').disabled=$('re').disabled=b;$('summary').textContent=t||''};
+async function verify(){busy(true,'Verifying with 4 models…');$('results').innerHTML='';
+try{const r=await(await fetch('/api/verify',{method:'POST',body:JSON.stringify({question:$('q').value,answer:$('a').value,keys:keys()})})).json();
 const ok=r.filter(x=>!x.error);const ag=ok.filter(x=>x.verdict==='agree').length;
-$('summary').textContent=`${ag} of ${r.length} models agree`+(r.length-ok.length?` · ${r.length-ok.length} failed`:'');
 $('results').innerHTML=r.map((x,i)=>`<div class="card" style="animation-delay:${i*70}ms"><h3>${x.name}<span class="tag ${x.error?'err':x.verdict}">${x.error?'error':x.verdict}</span></h3>
-${x.error?`<p>${esc(x.error)}</p>`:`<p>${esc(x.summary)}</p>${x.issues?.length?`<ul>${x.issues.map(i=>`<li>${esc(i)}</li>`).join('')}</ul>`:''}${x.corrected?`<div class="fix"><b>Suggested:</b> ${esc(x.corrected)}</div>`:''}<p class="meta">Confidence ${x.confidence}%${x.demo?' · demo':' · '+(x.ms/1000).toFixed(1)+'s'}</p>`}</div>`).join('')}
-catch(err){$('summary').textContent='Request failed: '+err.message}
-$('go').disabled=false;$('go').textContent='Verify with 4 models'};
+${x.error?`<p>${esc(x.error)}</p>`:`<p>${esc(x.summary)}</p>${x.issues?.length?`<ul>${x.issues.map(i=>`<li>${esc(i)}</li>`).join('')}</ul>`:''}${x.corrected?`<div class="fix"><b>Suggested:</b> ${esc(x.corrected)}</div>`:''}<p class="meta">Confidence ${x.confidence}%${x.demo?' · demo':' · '+(x.ms/1000).toFixed(1)+'s'}</p>`}</div>`).join('');
+busy(false,`${ag} of ${r.length} models agree`+(r.length-ok.length?` · ${r.length-ok.length} failed`:''))}
+catch(err){busy(false,'Request failed: '+err.message)}}
+$('f').onsubmit=async e=>{e.preventDefault();busy(true,'Asking ChatGPT…');$('results').innerHTML='';$('a').value='';
+try{const r=await(await fetch('/api/ask',{method:'POST',body:JSON.stringify({question:$('q').value,keys:keys()})})).json();
+if(r.error)return busy(false,'ChatGPT error: '+r.error);$('a').value=r.answer;await verify()}
+catch(err){busy(false,'Request failed: '+err.message)}};
+$('re').onclick=()=>$('a').value.trim()?verify():busy(false,'Nothing to verify yet.');
 </script></body></html>
