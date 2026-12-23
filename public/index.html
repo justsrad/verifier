@@ -33,13 +33,15 @@ button:hover{transform:translateY(-1px)}button:disabled{opacity:.5;cursor:wait}
 <details class="panel" id="kd" style="margin-top:14px"><summary><b>API keys</b> <span class="meta">(stored only in this browser)</span></summary>
 <div style="margin-top:12px"><label>OpenAI (ChatGPT)</label><input id="k0" type="password" autocomplete="off"><label>Anthropic (Claude)</label><input id="k1" type="password" autocomplete="off">
 <label>Gemini</label><input id="k2" type="password" autocomplete="off"><label>Mistral (Vibe)</label><input id="k3" type="password" autocomplete="off"><label>xAI (Grok)</label><input id="k4" type="password" autocomplete="off"></div></details>
+<div id="err" role="alert" style="display:none;margin-top:14px;padding:12px 14px;border-radius:10px;background:#f8e3e0;color:#8a2a22"></div>
 <div id="summary"></div><div id="results"></div></main>
 <script>
 const KN={k0:'OPENAI_API_KEY',k1:'ANTHROPIC_API_KEY',k2:'GEMINI_API_KEY',k3:'MISTRAL_API_KEY',k4:'XAI_API_KEY'};
 for(const id in KN){const el=document.getElementById(id);el.value=localStorage[KN[id]]||'';el.oninput=()=>localStorage[KN[id]]=el.value.trim();}
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 const keys=()=>Object.fromEntries(Object.values(KN).map(n=>[n,localStorage[n]||'']));
-const busy=(b,t)=>{$('go').disabled=$('re').disabled=b;$('summary').textContent=t||''};
+const showErr=m=>{$('err').style.display=m?'block':'none';$('err').textContent=m||'';if(m&&/key/i.test(m))$('kd').open=true};
+const busy=(b,t)=>{showErr('');$('go').disabled=$('re').disabled=b;$('summary').textContent=t||''};
 async function verify(){busy(true,'Verifying with 4 models…');$('results').innerHTML='';
 try{const r=await(await fetch('/api/verify',{method:'POST',body:JSON.stringify({question:$('q').value,answer:$('a').value,keys:keys()})})).json();
 const ok=r.filter(x=>!x.error);const ag=ok.filter(x=>x.verdict==='agree').length;
@@ -49,7 +51,7 @@ busy(false,`${ag} of ${r.length} models agree`+(r.length-ok.length?` · ${r.leng
 catch(err){busy(false,'Request failed: '+err.message)}}
 $('f').onsubmit=async e=>{e.preventDefault();busy(true,'Asking ChatGPT…');$('results').innerHTML='';$('a').value='';
 try{const r=await(await fetch('/api/ask',{method:'POST',body:JSON.stringify({question:$('q').value,keys:keys()})})).json();
-if(r.error)return busy(false,'ChatGPT error: '+r.error);$('a').value=r.answer;await verify()}
-catch(err){busy(false,'Request failed: '+err.message)}};
+if(r.error){busy(false,'');return showErr('ChatGPT error: '+r.error)}$('a').value=r.answer;await verify()}
+catch(err){busy(false,'');showErr('Request failed: '+err.message)}};
 $('re').onclick=()=>$('a').value.trim()?verify():busy(false,'Nothing to verify yet.');
 </script></body></html>

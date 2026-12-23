@@ -47,5 +47,5 @@ http.createServer(async (req, res) => {
     res.setHeader('content-type', 'application/json'); return res.end(JSON.stringify(out));
   }
   const f = path.join(__dirname, 'public', req.url === '/' ? 'index.html' : path.normalize(req.url).replace(/^(\.\.[\/\\])+/, ''));
-  fs.readFile(f, (e, d) => e ? (res.writeHead(404), res.end('Not found')) : (res.setHeader('content-type', f.endsWith('.html') ? 'text/html' : 'text/plain'), res.end(d)));
+  fs.readFile(f, (e, d) => e ? (res.writeHead(404), res.end('Not found')) : (res.setHeader('cache-control', 'no-store'), res.setHeader('content-type', f.endsWith('.html') ? 'text/html' : 'text/plain'), res.end(d)));
 }).listen(E.PORT || 3000, () => console.log('http://localhost:' + (E.PORT || 3000)));
